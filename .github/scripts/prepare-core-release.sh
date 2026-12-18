@@ -45,7 +45,6 @@ for required in "php$minor-cli" "php$minor-fpm" "php$minor-common" "php$minor-ld
   (( ${#matches[@]} == 1 )) || { echo "Missing/duplicate $required"; exit 1; }
 done
 declare -A seen=()
-shared_common=0
 staged_packages=0
 for file in "${packages[@]}"; do
   package=$(dpkg-deb -f "$file" Package)
@@ -54,21 +53,19 @@ for file in "${packages[@]}"; do
   [[ "$architecture" == amd64 || "$architecture" == all ]] || exit 1
   [[ ! -v "seen[$package]" ]] || { echo "Duplicate package $package"; exit 1; }
   seen[$package]=1
-  if [[ "$package" == php-common && "$minor" == 8.4 ]]; then
+  # The release ships its own verified shared dependency in place of any build copy.
+  if [[ "$package" == php-common ]]; then
     [[ "$architecture" == all ]]
-    [[ "$package_version" == '2:101+0~20261021.78+ubuntu22.04~1.gbp53f25f' ]]
-    echo "62bc3fbedea25bb92869c60085f094bcb68716e3ddb8c3128eb33a977f697a05  $file" | sha256sum -c -
-    shared_common=$((shared_common + 1))
-  else
-    case "$package" in
-      php"$minor"|php"$minor"-*|libapache2-mod-php"$minor"|libphp"$minor"-embed|\
-      libapache2-mod-php"$minor"-dbgsym|libphp"$minor"-embed-dbgsym) ;;
-      *) echo "Unexpected package $package"; exit 1 ;;
-    esac
-    [[ "$package_version" == "$version-"*+legacy*~ubuntu20.04 ]] || {
-      echo "Version $package_version does not match release $TAG"; exit 1;
-    }
+    continue
   fi
+  case "$package" in
+    php"$minor"|php"$minor"-*|libapache2-mod-php"$minor"|libphp"$minor"-embed|\
+    libapache2-mod-php"$minor"-dbgsym|libphp"$minor"-embed-dbgsym) ;;
+    *) echo "Unexpected package $package"; exit 1 ;;
+  esac
+  [[ "$package_version" == "$version-"*+legacy*~ubuntu20.04 ]] || {
+    echo "Version $package_version does not match release $TAG"; exit 1;
+  }
   # Keep debug symbols in the build artifact after validating their checksums and metadata.
   [[ "$package" == *-dbgsym ]] && continue
   staged_packages=$((staged_packages + 1))
@@ -79,9 +76,18 @@ for file in "${packages[@]}"; do
   cp -- "$file" "release-assets/$name"
 done
 (( staged_packages >= 30 )) || { echo 'Too few core release packages'; exit 1; }
-[[ "$minor" != 8.4 || "$shared_common" == 1 ]]
+shared_package=$(bash .github/scripts/fetch-php-common.sh release-assets)
+shared_version=$(dpkg-deb -f "$shared_package" Version)
+common=(artifacts/core/php"$minor"-common_*.deb)
+required_version=$(dpkg-deb -f "${common[0]}" Depends | sed -nE 's/.*php-common \(>= ([^)]+)\).*/\1/p')
+if [[ -z "$required_version" ]] || ! dpkg --compare-versions "$shared_version" ge "$required_version"; then
+  echo "Shared php-common $shared_version does not meet php$minor-common requirement: ${required_version:-unknown}" >&2
+  exit 1
+fi
+staged_packages=$((staged_packages + 1))
 cp artifacts/core/source-files.sha256 release-assets/
 printf 'Build run: https://github.com/%s/actions/runs/%s\nSource commit: %s\n' "$REPO" "$RUN_ID" "$source_sha" > release-assets/BUILD-ORIGIN.txt
+printf 'Shared dependency: php-common %s\nSource: https://packages.sury.org/php/pool/main/p/php-defaults/php-common_108+debsuryorg22.04.1+1_all.deb\n' "$shared_version" >> release-assets/BUILD-ORIGIN.txt
 (cd release-assets && sha256sum ./*.deb > SHA256SUMS && sha256sum -c SHA256SUMS)
 cp "$notes" artifacts/release-notes.md
 printf '\n## Build provenance\n\nPackages: https://github.com/%s/actions/runs/%s (commit `%s`).\n' "$REPO" "$RUN_ID" "$source_sha" >> artifacts/release-notes.md

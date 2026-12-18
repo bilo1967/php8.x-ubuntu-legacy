@@ -44,7 +44,8 @@ if (( ${#php_packages[@]} != 5 )); then
   echo "Expected five base PHP packages; got ${#php_packages[@]}" >&2
   exit 1
 fi
-apt-get install -y --no-install-recommends "${php_packages[@]}"
+shared_common=$(bash /repo/.github/scripts/fetch-php-common.sh "$WORK/shared")
+apt-get install -y --no-install-recommends "$shared_common" "${php_packages[@]}"
 php8.3 -v
 php-config8.3 --version
 [[ $(php-config8.3 --phpapi) == 20230831 ]]

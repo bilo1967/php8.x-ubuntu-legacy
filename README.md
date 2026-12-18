@@ -59,6 +59,8 @@ PHP 8.3.38 is an upstream security release dated 17 December 2026. It fixes two 
 
 ## Installing packages
 
+The versioned `php8.3-common` package requires the separate, shared `php-common (>= 2:103~)`. These release files include Sury's architecture-independent `php-common` 2:108+debsuryorg22.04.1+1, verified against a pinned SHA-256 and tested with both PHP series on Focal. Include the shared package in the same APT transaction when upgrading from an older version.
+
 **Back up existing PHP configurations and record installed packages before upgrading.** The packages are intended to follow Sury's normal file layout, but installation behavior depends on the existing dpkg state and configuration.
 
 Download the two artifact archives, extract them into separate folders, and install **only the packages actually required**. For an Apache + PHP-FPM deployment, a typical selection includes:

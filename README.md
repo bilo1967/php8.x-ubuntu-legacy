@@ -10,11 +10,11 @@ See also the [main branch](https://github.com/bilo1967/php8.x-ubuntu-legacy/tree
 
 ## Build status and scope
 
-- PHP: **8.4.28**, packaged as `.deb` files for **Ubuntu 20.04 amd64**.
+- PHP: **8.4.29**, packaged as `.deb` files for **Ubuntu 20.04 amd64**.
 - PECL extensions: APCu **5.1.28**, igbinary **3.2.16**, msgpack **3.0.0**, Redis **6.3.0**, Imagick **3.8.1**, memcached **3.4.0**, MongoDB **2.5.5**. IMAP **1.0.3** and Pspell **1.0.1** are also packaged separately for PHP 8.4.
 - The normal Debian/Sury package names and layouts are preserved where possible: `php8.4-cli`, `php8.4-fpm`, `php8.4-common`, `php8.4-mysql`, etc.
 - Paths include `/usr/bin/php8.4`, `/usr/sbin/php-fpm8.4`, `/etc/php/8.4/`, and `/usr/lib/php/20240924/`.
-- PHP-FPM and PECL packages were installed and exercised on two existing Ubuntu 20.04 servers: one running Nextcloud, the other Moodle 5. These are **limited real-world checks**, not an automated test suite or a guarantee for other deployments.
+- Earlier PHP-FPM and PECL packages from this series were installed and exercised on two existing Ubuntu 20.04 servers: one running Nextcloud, the other Moodle 5. These are **limited real-world checks**, not an automated test suite or a guarantee for other deployments.
 - Only **Ubuntu 20.04 / amd64** is currently targeted. The original fork's other Ubuntu and Debian targets are not supported here.
 
 ## Repository files
@@ -44,33 +44,18 @@ The build uses the Sury PHP 8.4 upstream source and Debian packaging selected by
 
 The PECL build uses the newly built `php8.4-dev` package, targets PHP 8.4 only, and builds igbinary/msgpack before Redis and memcached. Redis is configured with both igbinary and msgpack serializer support. These extensions are packaged as Debian `.deb` files, not copied manually into the PHP extension directory.
 
-**PECL compatibility:** the existing [PHP 8.4 PECL release](https://github.com/bilo1967/php8.x-ubuntu-legacy/releases/tag/v8.4.27-pecl-focal.1) remains usable with PHP 8.4.28. Rebuild only when updating extensions or changing PHP API/ABI or build configuration. PHP 8.4 uses API `20240924`; PHP 8.3 and 8.4 extension binaries are not interchangeable. The PECL workflow accepts patch versions within this series and checks the PHP API before compiling.
+**PECL compatibility:** the existing [PHP 8.4 PECL release](https://github.com/bilo1967/php8.x-ubuntu-legacy/releases/tag/v8.4.27-pecl-focal.1) remains usable with PHP 8.4.29. Rebuild only when updating extensions or changing PHP API/ABI or build configuration. PHP 8.4 uses API `20240924`; PHP 8.3 and 8.4 extension binaries are not interchangeable. The PECL workflow accepts patch versions within this series and checks the PHP API before compiling.
 
 **Source integrity:** core builds pin the `.dsc` filename, check source sizes and SHA-256 values from that descriptor, recheck the generated manifest inside Docker, and preserve it as `source-files.sha256`. The `.dsc` hash is recorded at download time; it is not an independently pinned checksum or an explicit trusted-key signature check. PECL source discovery selects the available Sury Ubuntu 22.04 descriptor and checks its listed sizes and hashes, so extension source versions are not yet reproducibly pinned.
 
-## Security update: 8.4.28
+## Security update: 8.4.29
 
-PHP 8.4.28 is an upstream security release dated 19 November 2026. These packages rebuild the Sury source package for Focal; the security fixes come from that PHP/Sury source, rather than separately maintained local backports.
+PHP 8.4.29 is an upstream security release dated 17 December 2026. It fixes two security issues in the Apache module (mod_php), shipped here as `libapache2-mod-php8.4`. The [PHP changelog](https://www.php.net/ChangeLog-8.php#8.4.29) lists all fixes.
 
-References: [PHP release announcement](https://www.php.net/releases/8_4_28.php) and [official changelog](https://www.php.net/ChangeLog-8.php#8.4.28).
+- [CVE-2026-151113](https://github.com/php/php-src/security/advisories/GHSA-6mvj-rw88-vq2q)
+- [CVE-2026-150630](https://github.com/php/php-src/security/advisories/GHSA-q3c8-9r63-7m6r)
 
-| Component | Fixed CVE / upstream advisory |
-| --- | --- |
-| CGI | [CVE-2026-129538](https://github.com/php/php-src/security/advisories/GHSA-5j3f-64r7-f564) |
-| Date | [CVE-2026-129496](https://github.com/php/php-src/security/advisories/GHSA-gr4f-wgx5-jpfv) |
-| DOM | [CVE-2026-129501](https://github.com/php/php-src/security/advisories/GHSA-x8r7-mg3g-74hg) |
-| FPM | [CVE-2026-129289](https://github.com/php/php-src/security/advisories/GHSA-qc49-hpvq-g2w6) |
-| FPM | [CVE-2026-129292](https://github.com/php/php-src/security/advisories/GHSA-3mg3-cr28-46gc) |
-| FPM | [CVE-2026-129291](https://github.com/php/php-src/security/advisories/GHSA-jm4m-qfqx-967m) |
-| Phar | [CVE-2026-128090](https://github.com/php/php-src/security/advisories/GHSA-68fq-fh7h-f8gr) |
-| Session | [CVE-2026-126714](https://github.com/php/php-src/security/advisories/GHSA-fm2m-fjf5-v3cp) |
-| Session | [CVE-2026-115560](https://github.com/php/php-src/security/advisories/GHSA-658j-r8rw-q6mx) |
-| Session | [CVE-2026-129481](https://github.com/php/php-src/security/advisories/GHSA-g3vh-838c-65v7) |
-| SOAP | [CVE-2026-15353](https://github.com/php/php-src/security/advisories/GHSA-q23r-hr55-xmpg) |
-| SOAP | [CVE-2026-129506](https://github.com/php/php-src/security/advisories/GHSA-4646-p932-gw34) |
-| Standard | [CVE-2026-128064](https://github.com/php/php-src/security/advisories/GHSA-f6gg-rchx-xw8j) |
-| Standard | [CVE-2026-127960](https://github.com/php/php-src/security/advisories/GHSA-mmf9-xm3v-hg2x) |
-
+[PHP 8.4.29 release announcement](https://www.php.net/releases/8_4_29.php)
 
 ## Installing packages
 
@@ -119,9 +104,9 @@ When replacing a manually installed PHP-FPM in `/opt`, preserve its configuratio
 
 Core and PECL have independent releases. A core security update reuses the compatible PECL release; it does not rebuild or republish extensions.
 
-1. Select a successful **Build PHP 8.4 Legacy** run on `php84`. The current run is [44752301566](https://github.com/bilo1967/php8.x-ubuntu-legacy/actions/runs/44752301566). Core artifacts expire after seven days.
-2. Ensure `releases/v8.4.28-focal.1.md` contains the intended release notes.
-3. Run **Prepare PHP core release files** on `php84` with that run ID and tag `v8.4.28-focal.1`. It verifies the run, package metadata, exact patch version and original checksums, stages a downloadable artifact containing the release files and `RELEASE-NOTES.md` for 30 days. It does not create or publish a release.
+1. Select a successful **Build PHP 8.4 Legacy** run on `php84`. Core artifacts expire after seven days.
+2. Ensure `releases/v8.4.29-focal.1.md` contains the intended release notes.
+3. Run **Prepare PHP core release files** on `php84` with that run ID and tag `v8.4.29-focal.1`. It verifies the run, package metadata, exact patch version and original checksums, stages a downloadable artifact containing the release files and `RELEASE-NOTES.md` for 30 days. It does not create or publish a release.
 4. Create an empty draft release in the GitHub UI with the intended tag and target commit; use `RELEASE-NOTES.md` for the description. Run **Attach PHP core packages to draft release** with the original core build run ID to populate it. Review the draft, then publish it. Uploads never overwrite assets. Creating the draft through the UI avoids the Actions token restriction when target workflows differ from the default branch ([GitHub documentation](https://docs.github.com/en/rest/releases/releases#create-a-release)).
 
 The release files include `.deb` packages, `SHA256SUMS`, `source-files.sha256` `BUILD-ORIGIN.txt` and `RELEASE-NOTES.md`. GitHub strips `~` from asset filenames, so the workflow normalizes filenames before generating release checksums; package contents are unchanged.

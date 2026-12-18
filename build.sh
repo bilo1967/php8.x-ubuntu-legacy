@@ -53,7 +53,7 @@ cd /build/php
 # is observed. In particular, do not reuse PHP 7.4 sed patches blindly.
 upstream_version=$(dpkg-parsechangelog -S Version)
 case "$upstream_version" in
-  *8.4.28*) ;;
+  "8.4.29-"*) ;;
   *) echo "Unexpected PHP source version: $upstream_version" >&2; exit 1 ;;
 esac
 # Append the legacy revision after the complete Sury Debian version.
@@ -73,6 +73,16 @@ export DEB_BUILD_OPTIONS="nocheck parallel=${JOBS}"
 export DEB_BUILD_PROFILES=nocheck
 log 'Building native Debian packages'
 dpkg-buildpackage -us -uc -b -j"$JOBS"
+
+log 'Checking the Apache module package'
+apache_packages=(/build/libapache2-mod-php8.4_*.deb)
+if ((${#apache_packages[@]} != 1)); then
+  echo 'Expected exactly one libapache2-mod-php8.4 package' >&2
+  exit 1
+fi
+[[ $(dpkg-deb -f "${apache_packages[0]}" Package) == libapache2-mod-php8.4 ]]
+[[ $(dpkg-deb -f "${apache_packages[0]}" Version) == "$package_version" ]]
+[[ $(dpkg-deb -f "${apache_packages[0]}" Architecture) == amd64 ]]
 
 log 'Publishing build artifacts'
 cp /build/*.deb /out/

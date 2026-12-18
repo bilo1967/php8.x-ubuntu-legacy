@@ -36,11 +36,6 @@ apt-get install -y --no-install-recommends "/tmp/${DH_PHP_DEB}"
 dpkg-query -W -f='${Version}\n' dh-php
 dpkg --compare-versions "$(dpkg-query -W -f='${Version}' dh-php)" ge '5.5~'
 
-# Use the same checksum-pinned shared dependency as the core build.
-bash /repo/.github/scripts/copy-php-common.sh /tmp
-apt-get install -y --no-install-recommends /tmp/php-common_*.deb
-dpkg-query -W php-common
-
 # Use only the PHP packages from the selected, checksum-verified artifact.
 # Local packages are installed together so that APT may resolve their internal dependencies.
 mapfile -t php_packages < <(find "$PHP_DEBS" -maxdepth 1 -type f -name '*.deb' \
@@ -50,7 +45,8 @@ if (( ${#php_packages[@]} != 5 )); then
   echo "Expected five base PHP packages; got ${#php_packages[@]}" >&2
   exit 1
 fi
-apt-get install -y --no-install-recommends "${php_packages[@]}"
+shared_common=$(bash /repo/.github/scripts/fetch-php-common.sh "$WORK/shared")
+apt-get install -y --no-install-recommends "$shared_common" "${php_packages[@]}"
 php8.4 -v
 php-config8.4 --version
 [[ $(php-config8.4 --phpapi) == 20240924 ]]

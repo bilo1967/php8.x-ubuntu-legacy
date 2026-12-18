@@ -59,6 +59,8 @@ PHP 8.4.29 is an upstream security release dated 17 December 2026. It fixes two 
 
 ## Installing packages
 
+The versioned `php8.4-common` package requires the separate, shared `php-common (>= 2:103~)`. These release files include Sury's architecture-independent `php-common` 2:108+debsuryorg22.04.1+1, verified against a pinned SHA-256 and tested with both PHP series on Focal. Include the shared package in the same APT transaction when upgrading from an older version.
+
 **Back up existing PHP configurations and record installed packages before upgrading.** The packages are intended to follow Sury's normal file layout, but installation behavior depends on the existing dpkg state and configuration.
 
 Download the two artifact archives, extract them into separate folders, and install **only the packages actually required**. For an Apache + PHP-FPM deployment, a typical selection includes:
@@ -111,7 +113,7 @@ Core and PECL have independent releases. A core security update reuses the compa
 
 The release files include `.deb` packages, `SHA256SUMS`, `source-files.sha256` `BUILD-ORIGIN.txt` and `RELEASE-NOTES.md`. GitHub strips `~` from asset filenames, so the workflow normalizes filenames before generating release checksums; package contents are unchanged.
 
-Older core releases may be removed after the replacement assets are verified. Keep the linked PECL release while reusing its packages. The shared `php-common` dependency is retained under `vendor/php-common/` with a fixed checksum, so builds do not depend on an older core release. GitHub releases are not an APT repository.
+Older core releases may be removed after the replacement assets are verified. Keep the linked PECL release while reusing its packages. GitHub releases are not an APT repository.
 
 ## Acknowledgements and licensing
 

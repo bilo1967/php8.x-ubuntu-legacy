@@ -37,16 +37,41 @@ jobs:
           RUN_ID: ${{ matrix.run }}
         run: gh run watch "$RUN_ID" --repo "$REPO" --interval 25 --exit-status
       - name: Verify packages and prepare release files
+        id: stage
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ matrix.run }}
           TAG: ${{ matrix.tag }}
           BRANCH: ${{ matrix.branch }}
-        run: bash .github/scripts/prepare-core-release.sh stage
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          source = Path('.github/scripts/prepare-core-release.sh').read_text()
+          guards = """set -Eeuo pipefail; trap 'stage_line=$LINENO' DEBUG; trap 'echo "Stage failed at line $LINENO" >&2' ERR; trap 'result=$?; if ((result)); then echo "Stage exited after line $stage_line" >&2; fi' EXIT"""
+          Path(os.environ['RUNNER_TEMP'], 'verify-release.sh').write_text(source.replace('set -Eeuo pipefail', guards, 1))
+          PY
+          log="$RUNNER_TEMP/verify-release.log"
+          if ! bash "$RUNNER_TEMP/verify-release.sh" stage >"$log" 2>&1; then
+            cat "$log"
+            line=$(sed -nE 's/^Stage (failed at|exited after) line ([0-9]+)$/\2/p' "$log" | head -n1)
+            printf 'line=%s\n' "${line:-unknown}" >> "$GITHUB_OUTPUT"
+            mkdir -p diagnostic
+            cp "$log" diagnostic/
+            exit 1
+          fi
+          cat "$log"
       - name: Preserve staged release files
         uses: actions/upload-artifact@v4
         with:
           name: core-release-${{ matrix.tag }}
           path: release-assets/
           retention-days: 30
+      - name: Preserve verification diagnostics
+        if: failure() && steps.stage.outputs.line != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-${{ matrix.tag }}-line-${{ steps.stage.outputs.line }}
+          path: diagnostic/
+          retention-days: 7

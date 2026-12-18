@@ -16,11 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ref: '593bd32ef2c151bd79d3d757b794a1ece688f794'
+          - ref: '9fcf846293a8238f0c004c46600dc551ddbe99b9'
             branch: 'main'
             run: '50296266632'
             tag: 'v8.3.38-focal.1'
-          - ref: '1b1f94da275ce099aca38beb2fe0e5534424ca5b'
+          - ref: '4676f78e6ef5f7a57b247433384c43106796806e'
             branch: 'php84'
             run: '50296262421'
             tag: 'v8.4.29-focal.1'
@@ -77,6 +77,13 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check final release checksums and shared dependency
+        run: |
+          cd release-assets
+          sha256sum -c SHA256SUMS
+          shared=(php-common_*.deb)
+          [[ ${#shared[@]} == 1 ]]
+          [[ $(dpkg-deb -f "${shared[0]}" Version) == '2:108+debsuryorg22.04.1+1' ]]
       - name: Preserve staged release files
         uses: actions/upload-artifact@v4
         with:

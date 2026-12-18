@@ -1,0 +1,52 @@
+name: Prepare December 2026 core release files
+on:
+  push:
+    branches:
+      - codex/verify-sury-2026-12-17
+    paths:
+      - .github/workflows/stage-december-core.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: '897626e20518039af0aec6316cf17ae59a7f17f1'
+            branch: 'main'
+            run: '50296266632'
+            tag: 'v8.3.38-focal.1'
+          - ref: '6566b6264a909b9d460cbe76cd2115a1ebf023f2'
+            branch: 'php84'
+            run: '50296262421'
+            tag: 'v8.4.29-focal.1'
+    name: Prepare ${{ matrix.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - name: Wait for the core build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ matrix.run }}
+        run: gh run watch "$RUN_ID" --repo "$REPO" --interval 25 --exit-status
+      - name: Verify packages and prepare release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ matrix.run }}
+          TAG: ${{ matrix.tag }}
+          BRANCH: ${{ matrix.branch }}
+        run: bash .github/scripts/prepare-core-release.sh stage
+      - name: Preserve staged release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-release-${{ matrix.tag }}
+          path: release-assets/
+          retention-days: 30

@@ -49,12 +49,12 @@ jobs:
           (
             for series in 83 84; do
               (cd "core/$series" && sha256sum -c SHA256SUMS)
-              dpkg-deb -f core/"$series"/php*-common_*.deb Package Version Depends
+              dpkg-deb -f core/"$series"/php[0-9]*-common_*.deb Package Version Depends
               dpkg-deb -f core/"$series"/libapache2-mod-php*_*.deb Package Version Depends
             done
           ) | tee support/CORE-DEPENDENCIES.txt
           for series in 83 84; do
-            requirement=$(dpkg-deb -f core/"$series"/php*-common_*.deb Depends | sed -nE 's/.*php-common \(>= ([0-9:~.]+)\).*/\1/p')
+            requirement=$(dpkg-deb -f core/"$series"/php[0-9]*-common_*.deb Depends | sed -nE 's/.*php-common \(>= ([0-9:~.]+)\).*/\1/p')
             test -n "$requirement"
             printf 'v%s=%s\n' "$series" "${requirement//:/epoch}" >> "$GITHUB_OUTPUT"
           done
@@ -63,9 +63,9 @@ jobs:
             cd /packages
             apt-get update
             for series in 83 84; do
-              apt-get -s install ./support/php-common_*.deb ./core/"$series"/php*-common_*.deb ./core/"$series"/libapache2-mod-php*_*.deb ./core/"$series"/php*-opcache_*.deb ./core/"$series"/php*-cli_*.deb ./core/"$series"/php*-readline_*.deb
+              apt-get -s install ./support/php-common_*.deb ./core/"$series"/php[0-9]*-common_*.deb ./core/"$series"/libapache2-mod-php*_*.deb ./core/"$series"/php*-opcache_*.deb ./core/"$series"/php*-cli_*.deb ./core/"$series"/php*-readline_*.deb
             done
-            apt-get install -y --no-install-recommends ./support/php-common_*.deb ./core/*/php*-common_*.deb ./core/*/php*-cli_*.deb ./core/*/php*-opcache_*.deb ./core/*/php*-readline_*.deb
+            apt-get install -y --no-install-recommends ./support/php-common_*.deb ./core/*/php[0-9]*-common_*.deb ./core/*/php*-cli_*.deb ./core/*/php*-opcache_*.deb ./core/*/php*-readline_*.deb
             php8.3 --version | grep -F "PHP 8.3.38"
             php8.4 --version | grep -F "PHP 8.4.29"
           ' | tee support/FOCAL-TEST.txt

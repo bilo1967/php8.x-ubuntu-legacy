@@ -1,0 +1,38 @@
+name: Verify Sury source availability
+on:
+  push:
+    branches:
+      - codex/verify-sury-2026-12-17
+permissions: {}
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      descriptors: ${{ steps.list.outputs.descriptors }}
+    steps:
+      - id: list
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.parse, urllib.request
+          base = 'https://packages.sury.org/php/pool/main/p'
+          rows = []
+          for series, version in [('8.3', '8.3.38'), ('8.4', '8.4.29')]:
+              with urllib.request.urlopen(f'{base}/php{series}/', timeout=60) as response:
+                  listing = urllib.parse.unquote(response.read().decode())
+              prefix = re.escape(f'php{series}_{version}-')
+              names = sorted(set(re.findall(prefix + r'[A-Za-z0-9.+~_-]+\.dsc', listing)))
+              jammy = [name for name in names if '22.04' in name]
+              for name in jammy or [f'No Jammy DSC for PHP {version}']:
+                  rows.append({'source': name})
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('descriptors=' + json.dumps(rows), file=output)
+          PY
+  report:
+    needs: discover
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.descriptors) }}
+    name: ${{ matrix.source }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Source catalog checked"

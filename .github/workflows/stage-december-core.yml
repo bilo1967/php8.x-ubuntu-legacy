@@ -61,7 +61,16 @@ jobs:
             if grep -Fq 'HTTP 404' "$log"; then line="${line:-unknown}-http404"; fi
             if grep -Fq 'no artifacts' "$log"; then line="${line:-unknown}-no-artifacts"; fi
             if grep -Fq 'Version ' "$log"; then line="${line:-unknown}-version"; fi
-            if grep -Fq 'Unexpected package' "$log"; then line="${line:-unknown}-package"; fi
+            if [[ "$line" == 64 ]]; then
+              for file in artifacts/core/*.deb; do
+                package=$(dpkg-deb -f "$file" Package)
+                case "$package" in
+                  "php${TAG:1:3}"|"php${TAG:1:3}"-*|"libapache2-mod-php${TAG:1:3}"|"libphp${TAG:1:3}-embed") ;;
+                  php-common) [[ "${TAG:1:3}" == 8.4 ]] || line="$line-$package" ;;
+                  *) [[ "$package" =~ ^[a-z0-9.+-]+$ && ${#line} -lt 180 ]] && line="$line-$package" ;;
+                esac
+              done
+            fi
             printf 'line=%s\n' "${line:-unknown}" >> "$GITHUB_OUTPUT"
             mkdir -p diagnostic
             cp "$log" diagnostic/

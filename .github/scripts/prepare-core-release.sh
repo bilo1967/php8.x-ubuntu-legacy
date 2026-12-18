@@ -40,12 +40,13 @@ packages=(artifacts/core/*.deb)
 (cd artifacts/core && sha256sum ./*.deb | LC_ALL=C sort) > artifacts/computed.sha256
 LC_ALL=C sort artifacts/core/SHA256SUMS > artifacts/expected.sha256
 cmp artifacts/computed.sha256 artifacts/expected.sha256
-for required in cli fpm common ldap; do
-  matches=(artifacts/core/php"$minor"-"$required"_*.deb)
+for required in "php$minor-cli" "php$minor-fpm" "php$minor-common" "php$minor-ldap" "libapache2-mod-php$minor"; do
+  matches=(artifacts/core/"$required"_*.deb)
   (( ${#matches[@]} == 1 )) || { echo "Missing/duplicate $required"; exit 1; }
 done
 declare -A seen=()
 shared_common=0
+staged_packages=0
 for file in "${packages[@]}"; do
   package=$(dpkg-deb -f "$file" Package)
   package_version=$(dpkg-deb -f "$file" Version)
@@ -60,19 +61,24 @@ for file in "${packages[@]}"; do
     shared_common=$((shared_common + 1))
   else
     case "$package" in
-      php"$minor"|php"$minor"-*|libapache2-mod-php"$minor"|libphp"$minor"-embed) ;;
+      php"$minor"|php"$minor"-*|libapache2-mod-php"$minor"|libphp"$minor"-embed|\
+      libapache2-mod-php"$minor"-dbgsym|libphp"$minor"-embed-dbgsym) ;;
       *) echo "Unexpected package $package"; exit 1 ;;
     esac
     [[ "$package_version" == "$version-"*+legacy*~ubuntu20.04 ]] || {
       echo "Version $package_version does not match release $TAG"; exit 1;
     }
   fi
+  # Keep debug symbols in the build artifact after validating their checksums and metadata.
+  [[ "$package" == *-dbgsym ]] && continue
+  staged_packages=$((staged_packages + 1))
   # GitHub removes '~' from asset names. Normalize before hashing, without changing .deb contents.
   name=${file##*/}
   name=${name//\~/}
   [[ ! -e "release-assets/$name" ]] || { echo "Duplicate filename $name"; exit 1; }
   cp -- "$file" "release-assets/$name"
 done
+(( staged_packages >= 30 )) || { echo 'Too few core release packages'; exit 1; }
 [[ "$minor" != 8.4 || "$shared_common" == 1 ]]
 cp artifacts/core/source-files.sha256 release-assets/
 printf 'Build run: https://github.com/%s/actions/runs/%s\nSource commit: %s\n' "$REPO" "$RUN_ID" "$source_sha" > release-assets/BUILD-ORIGIN.txt
@@ -82,7 +88,7 @@ printf '\n## Build provenance\n\nPackages: https://github.com/%s/actions/runs/%s
 cp artifacts/release-notes.md release-assets/RELEASE-NOTES.md
 if [[ "$mode" == attach ]]; then
   gh release upload "$TAG" release-assets/* --repo "$REPO"
-  echo "Attached ${#packages[@]} Debian packages to draft $TAG; draft remains unpublished."
+  echo "Attached $staged_packages Debian packages to draft $TAG; draft remains unpublished."
 else
-  echo "Prepared $TAG with ${#packages[@]} Debian packages for download; no release was created."
+  echo "Prepared $TAG with $staged_packages Debian packages for download; no release was created."
 fi

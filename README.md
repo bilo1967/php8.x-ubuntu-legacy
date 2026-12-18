@@ -59,7 +59,11 @@ PHP 8.3.38 is an upstream security release dated 17 December 2026. It fixes two 
 
 ## Installing packages
 
-The versioned `php8.3-common` package requires the separate, shared `php-common (>= 2:103~)`. These release files include Sury's architecture-independent `php-common` 2:108+debsuryorg22.04.1+1, verified against a pinned SHA-256 and tested with both PHP series on Focal. Include the shared package in the same APT transaction when upgrading from an older version.
+`php8.3-common` contains files for PHP 8.3. Both PHP 8.3 and PHP 8.4 depend on the separate, system-wide `php-common` package, so upgrading it once also covers the other series as long as it meets that series' minimum version.
+
+Check the installed and candidate versions with `apt-cache policy php-common` if APT reports `Depends: php-common (>= …)`. A new PHP patch release can raise this minimum. For example, PHP 8.3.38 requires `php-common >= 2:103~`, so the older `2:101…` package cannot satisfy it. The corrected core archive includes Sury's `php-common` version `2:108+debsuryorg22.04.1+1`.
+
+Extract the current core archive into a fresh directory, verify `SHA256SUMS`, and include the bundled `php-common_*.deb` with the selected core packages in the same APT transaction if the installed version is too old or missing. This dependency can be updated independently of the PHP binaries.
 
 **Back up existing PHP configurations and record installed packages before upgrading.** The packages are intended to follow Sury's normal file layout, but installation behavior depends on the existing dpkg state and configuration.
 

@@ -20,7 +20,7 @@ defaults:
 env:
   REVISION: '1'
   SOURCE_URL: https://packages.sury.org/php/pool/main/p/php8.3
-  SOURCE_DSC: 'php8.3_8.3.37-2+debsuryorg22.04.1+php+1.dsc'
+  SOURCE_DSC: 'php8.3_8.3.38-1+debsuryorg22.04.1+1.dsc'
 
 jobs:
   build:

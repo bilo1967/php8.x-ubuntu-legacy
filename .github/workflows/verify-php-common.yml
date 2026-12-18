@@ -1,0 +1,77 @@
+name: Verify new php-common on Focal
+on:
+  push:
+    branches:
+      - codex/verify-sury-2026-12-17
+    paths:
+      - .github/workflows/verify-php-common.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch php-common from authenticated Sury Jammy index
+        id: common
+        run: |
+          set -Eeuo pipefail
+          mkdir -p support lists/partial
+          curl -fsSL --retry 3 https://packages.sury.org/php/apt.gpg -o "$PWD/sury.gpg"
+          printf 'deb [arch=amd64 signed-by=%s] https://packages.sury.org/php/ jammy main\n' "$PWD/sury.gpg" > "$PWD/sury.list"
+          options=(-o "Dir::Etc::sourcelist=$PWD/sury.list" -o 'Dir::Etc::sourceparts=-' -o "Dir::State::lists=$PWD/lists" -o 'APT::Get::List-Cleanup=0')
+          sudo apt-get "${options[@]}" update
+          version=$(apt-cache "${options[@]}" madison php-common | awk -F'|' 'NR == 1 {gsub(/[[:space:]]/, "", $2); print $2}')
+          dpkg --compare-versions "$version" ge '2:103~'
+          (
+            cd support
+            apt-get "${options[@]}" --print-uris download "php-common=$version" > SOURCE.txt
+            apt-get "${options[@]}" download "php-common=$version"
+            package=(php-common_*.deb)
+            [[ ${#package[@]} == 1 ]]
+            [[ $(dpkg-deb -f "${package[0]}" Package) == php-common ]]
+            [[ $(dpkg-deb -f "${package[0]}" Version) == "$version" ]]
+            [[ $(dpkg-deb -f "${package[0]}" Architecture) == all ]]
+            sha256sum "${package[0]}" | tee SHA256SUMS
+            dpkg-deb -f "${package[0]}" > CONTROL.txt
+            printf 'filename=%s\nsha=%s\n' "${package[0]}" "$(cut -d' ' -f1 SHA256SUMS)" >> "$GITHUB_OUTPUT"
+          )
+      - name: Inspect both PHP builds and test shared dependency on Focal
+        id: focal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          gh run download 50300232783 --repo "$REPO" -n core-release-v8.3.38-focal.1 -D core/83
+          gh run download 50300232783 --repo "$REPO" -n core-release-v8.4.29-focal.1 -D core/84
+          (
+            for series in 83 84; do
+              (cd "core/$series" && sha256sum -c SHA256SUMS)
+              dpkg-deb -f core/"$series"/php*-common_*.deb Package Version Depends
+              dpkg-deb -f core/"$series"/libapache2-mod-php*_*.deb Package Version Depends
+            done
+          ) | tee support/CORE-DEPENDENCIES.txt
+          for series in 83 84; do
+            requirement=$(dpkg-deb -f core/"$series"/php*-common_*.deb Depends | sed -nE 's/.*php-common \(>= ([0-9:~.]+)\).*/\1/p')
+            test -n "$requirement"
+            printf 'v%s=%s\n' "$series" "${requirement//:/epoch}" >> "$GITHUB_OUTPUT"
+          done
+          docker run --rm --platform linux/amd64 -v "$PWD:/packages:ro" ubuntu:20.04 bash -euxo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            cd /packages
+            apt-get update
+            for series in 83 84; do
+              apt-get -s install ./support/php-common_*.deb ./core/"$series"/php*-common_*.deb ./core/"$series"/libapache2-mod-php*_*.deb ./core/"$series"/php*-opcache_*.deb ./core/"$series"/php*-cli_*.deb ./core/"$series"/php*-readline_*.deb
+            done
+            apt-get install -y --no-install-recommends ./support/php-common_*.deb ./core/*/php*-common_*.deb ./core/*/php*-cli_*.deb ./core/*/php*-opcache_*.deb ./core/*/php*-readline_*.deb
+            php8.3 --version | grep -F "PHP 8.3.38"
+            php8.4 --version | grep -F "PHP 8.4.29"
+          ' | tee support/FOCAL-TEST.txt
+      - name: Upload verified shared PHP package
+        uses: actions/upload-artifact@v4
+        with:
+          name: focal-${{ steps.common.outputs.filename }}-${{ steps.common.outputs.sha }}-php83-${{ steps.focal.outputs.v83 }}-php84-${{ steps.focal.outputs.v84 }}
+          path: support/
+          retention-days: 30

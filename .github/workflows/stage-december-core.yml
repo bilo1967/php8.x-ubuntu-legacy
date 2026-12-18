@@ -49,13 +49,19 @@ jobs:
           from pathlib import Path
           import os
           source = Path('.github/scripts/prepare-core-release.sh').read_text()
-          guards = """set -Eeuo pipefail; trap 'stage_line=$LINENO' DEBUG; trap 'echo "Stage failed at line $LINENO" >&2' ERR; trap 'result=$?; if ((result)); then echo "Stage exited after line $stage_line" >&2; fi' EXIT"""
+          guards = """set -Eeuo pipefail; trap 'echo "$LINENO" >> "$RUNNER_TEMP/stage-lines"' DEBUG"""
           Path(os.environ['RUNNER_TEMP'], 'verify-release.sh').write_text(source.replace('set -Eeuo pipefail', guards, 1))
           PY
           log="$RUNNER_TEMP/verify-release.log"
           if ! bash "$RUNNER_TEMP/verify-release.sh" stage >"$log" 2>&1; then
             cat "$log"
-            line=$(sed -nE 's/^Stage (failed at|exited after) line ([0-9]+)$/\2/p' "$log" | head -n1)
+            line=$(tail -n1 "$RUNNER_TEMP/stage-lines" || true)
+            printf 'exit-line=%s\n' "${line:-unknown}"
+            if grep -Fq 'HTTP 403' "$log"; then line="${line:-unknown}-http403"; fi
+            if grep -Fq 'HTTP 404' "$log"; then line="${line:-unknown}-http404"; fi
+            if grep -Fq 'no artifacts' "$log"; then line="${line:-unknown}-no-artifacts"; fi
+            if grep -Fq 'Version ' "$log"; then line="${line:-unknown}-version"; fi
+            if grep -Fq 'Unexpected package' "$log"; then line="${line:-unknown}-package"; fi
             printf 'line=%s\n' "${line:-unknown}" >> "$GITHUB_OUTPUT"
             mkdir -p diagnostic
             cp "$log" diagnostic/

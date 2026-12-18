@@ -1,0 +1,47 @@
+name: Test incremental PHP upgrade on Focal
+on:
+  push:
+    branches:
+      - codex/verify-sury-2026-12-17
+    paths:
+      - .github/workflows/test-common-upgrade.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch current and previous PHP packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          gh run download 50302278709 --repo "$REPO" -D shared
+          gh run download 50300232783 --repo "$REPO" -n core-release-v8.3.38-focal.1 -D new83
+          gh run download 50300232783 --repo "$REPO" -n core-release-v8.4.29-focal.1 -D new84
+          (cd new83 && sha256sum -c SHA256SUMS)
+          (cd new84 && sha256sum -c SHA256SUMS)
+          gh release download v8.3.37-focal.1 --repo "$REPO" -D old83 -p 'php8.3-cli_*.deb' -p 'php8.3-common_*.deb' -p 'php8.3-opcache_*.deb' -p 'php8.3-readline_*.deb' -p 'SHA256SUMS'
+          gh release download v8.4.28-focal.1 --repo "$REPO" -D old84 -p 'php-common_*.deb' -p 'php8.4-cli_*.deb' -p 'php8.4-common_*.deb' -p 'php8.4-opcache_*.deb' -p 'php8.4-readline_*.deb' -p 'SHA256SUMS'
+          (cd old83 && sha256sum --ignore-missing -c SHA256SUMS)
+          (cd old84 && sha256sum --ignore-missing -c SHA256SUMS)
+          for dir in shared/*/; do (cd "$dir" && sha256sum -c SHA256SUMS); done
+      - name: Upgrade PHP 8.3 first, then PHP 8.4
+        run: |
+          docker run --rm --platform linux/amd64 -v "$PWD:/packages:ro" ubuntu:20.04 bash -euxo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            cd /packages
+            apt-get update
+            apt-get install -y --no-install-recommends ./old83/*.deb ./old84/*.deb
+            php8.3 --version | grep -F "PHP 8.3.37"
+            php8.4 --version | grep -F "PHP 8.4.28"
+            apt-get install -y --only-upgrade ./shared/*/php-common_*.deb ./new83/php8.3-{cli,common,opcache,readline}_*.deb
+            php8.3 --version | grep -F "PHP 8.3.38"
+            php8.4 --version | grep -F "PHP 8.4.28"
+            apt-get install -y --only-upgrade ./new84/php8.4-{cli,common,opcache,readline}_*.deb
+            php8.3 --version | grep -F "PHP 8.3.38"
+            php8.4 --version | grep -F "PHP 8.4.29"
+          '

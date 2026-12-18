@@ -16,11 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ref: '897626e20518039af0aec6316cf17ae59a7f17f1'
+          - ref: '593bd32ef2c151bd79d3d757b794a1ece688f794'
             branch: 'main'
             run: '50296266632'
             tag: 'v8.3.38-focal.1'
-          - ref: '6566b6264a909b9d460cbe76cd2115a1ebf023f2'
+          - ref: '1b1f94da275ce099aca38beb2fe0e5534424ca5b'
             branch: 'php84'
             run: '50296262421'
             tag: 'v8.4.29-focal.1'
